@@ -32,6 +32,20 @@ function resolveTechmeme(link: string, rawDesc: string): { url: string; legacyUr
   return m ? { url: m[1]!.trim(), legacyUrl: link } : { url: link };
 }
 
+/** Reddit entries link to the comments page; the submitted link is the "[link]" anchor in the content. */
+function resolveReddit(link: string, html: string): { url: string; legacyUrl?: string; selfPost?: boolean } {
+  try {
+    if (!/(^|\.)reddit\.com$/.test(new URL(link).host)) return { url: link };
+  } catch { return { url: link }; }
+  const m = html.match(/<a\s[^>]*href=["']([^"']+)["'][^>]*>\s*\[link\]\s*<\/a>/i);
+  const href = m?.[1]?.replace(/&amp;/g, "&").trim();
+  if (!href) return { url: link };
+  try {
+    if (/(^|\.)(reddit\.com|redd\.it)$/.test(new URL(href).host)) return { url: link, selfPost: true };
+  } catch { return { url: link }; }
+  return { url: href, legacyUrl: link };
+}
+
 export function parseFeed(body: string): Candidate[] | null {
   let doc: any;
   try { doc = xml.parse(body); } catch { return null; }
@@ -51,10 +65,15 @@ export function parseFeed(body: string): Candidate[] | null {
       .map((e) => {
         const links = arr<any>(e.link);
         const l = links.find((x) => x["@_rel"] === "alternate") ?? links[0];
+        const html = text(e.summary ?? e.content);
+        const r = resolveReddit(String(l?.["@_href"] ?? "").trim(), html);
+        const reddit = r.legacyUrl !== undefined || r.selfPost;
         return {
-          url: String(l?.["@_href"] ?? "").trim(),
+          url: r.url,
+          legacyUrl: r.legacyUrl,
           title: strip(text(e.title)),
-          snippet: strip(text(e.summary ?? e.content)).slice(0, 400),
+          // Reddit content is just a thumbnail table + "submitted by", no article text.
+          snippet: reddit ? "" : strip(html).slice(0, 400),
           date: ts(e.published ?? e.updated),
         };
       })
