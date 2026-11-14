@@ -6,3 +6,11 @@
 4. `scripts/uninstall.sh [--purge]` removes it (`--purge` also deletes data/ and logs/).
 
 Logs: `logs/curator.log`. State: `data/curator.db`.
+
+## Feedback via Instapaper
+Needs `INSTAPAPER_CONSUMER_KEY` / `INSTAPAPER_CONSUMER_SECRET` in `.env`. Each run (before judging):
+- Articles in the **Recommend** folder: the LLM adds/revises learned topics (applied automatically), stores the article as a liked example, then archives it.
+- Articles in **Not interested**: adds an exclusion rule + disliked example, then archives it.
+- **Starred** articles: used as liked examples only.
+
+Learned topics live in `data/curator.db` (`learned` table: `active=0` disables one; `source_url` says why it exists). Changes are logged as `TOPIC ADDED/REVISED` / `EXCLUSION ADDED`.

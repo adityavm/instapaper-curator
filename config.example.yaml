@@ -7,6 +7,13 @@ topics:
 # Optional: pi model pattern (default: anthropic/claude-haiku-5-5)
 # model: anthropic/claude-haiku-5-5
 
+# Optional: Instapaper folders used as feedback (created automatically).
+# Move/save an article into "Recommend" to teach the curator new topics;
+# "Not interested" adds exclusions. Starring an article adds it as a liked example.
+# feedback:
+#   recommendFolder: Recommend
+#   rejectFolder: Not interested
+
 # Max candidate articles sent to the LLM per source per run
 maxCandidatesPerSource: 40
 
