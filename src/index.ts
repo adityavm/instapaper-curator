@@ -14,6 +14,17 @@ type Config = {
   sources: { name: string; url: string }[];
 };
 
+// Hard-paywalled sites whose articles can't be read in Instapaper; never judged or added.
+const PAYWALLED_DOMAINS = ["ft.com", "bloomberg.com"];
+const isPaywalled = (url: string) => {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return PAYWALLED_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+};
+
 mkdirSync("logs", { recursive: true });
 const dryRun = process.argv.includes("--dry-run");
 // Dry runs print to stdout only; they never touch the log file, DB or Instapaper.
@@ -46,7 +57,7 @@ for (const src of config.sources) {
   try {
     const all = await fetchCandidates(src.url);
     if (!all.length) { logger.warn({ source: src.name }, "no articles found (JS-rendered or unparseable page?)"); continue; }
-    const fresh = all.filter((c) => !isSeen(c.url) && !(c.legacyUrl && isSeen(c.legacyUrl)));
+    let fresh = all.filter((c) => !isSeen(c.url) && !(c.legacyUrl && isSeen(c.legacyUrl)));
 
     if (!isSourceInitialized(src.url)) {
       if (!dryRun) {
@@ -56,6 +67,12 @@ for (const src of config.sources) {
         continue;
       }
       logger.info(`[${src.name}] not yet baselined; previewing against current articles`);
+    }
+    const paywalled = fresh.filter((c) => isPaywalled(c.url));
+    if (paywalled.length) {
+      if (!dryRun) for (const c of paywalled) record({ ...c, source: src.name }, "skipped", "paywalled domain");
+      logger.info(`[${src.name}] skipped ${paywalled.length} paywalled articles`);
+      fresh = fresh.filter((c) => !isPaywalled(c.url));
     }
     if (!fresh.length) { logger.info(`[${src.name}] no new articles`); continue; }
 
